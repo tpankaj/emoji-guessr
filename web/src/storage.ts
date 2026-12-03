@@ -108,10 +108,22 @@ export function archiveStatus(quizId: string, count: number): ArchiveStatus {
  * never count. Null when there is nothing to play.
  */
 export function firstUnfinishedId(index: QuizIndex): string | null {
-  const released = index.quizzes.filter((q) => !q.draft && !q.unlisted);
-  // The index is newest first, so walk it from the oldest end.
-  for (let i = released.length - 1; i >= 0; i--) {
-    if (archiveStatus(released[i].id, released[i].count).kind !== "done") return released[i].id;
-  }
-  return released[0]?.id ?? null;
+  const released = releasedOldestFirst(index);
+  return released.find((q) => !isFinished(q))?.id ?? released.at(-1)?.id ?? null;
 }
+
+/**
+ * The quiz bar's "Newer quiz" link: the oldest released quiz after `quizId` that this player
+ * hasn't finished. Null when there is none, or when `quizId` isn't a numbered quiz.
+ */
+export function nextUnfinishedId(index: QuizIndex, quizId: string): string | null {
+  const after = Number(quizId);
+  if (!Number.isInteger(after)) return null;
+  return releasedOldestFirst(index).find((q) => Number(q.id) > after && !isFinished(q))?.id ?? null;
+}
+
+// The index is newest first; drafts and unlisted quizzes (emulator only) never count.
+const releasedOldestFirst = (index: QuizIndex) =>
+  index.quizzes.filter((q) => !q.draft && !q.unlisted).reverse();
+
+const isFinished = (q: { id: string; count: number }) => archiveStatus(q.id, q.count).kind === "done";
