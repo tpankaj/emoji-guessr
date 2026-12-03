@@ -4,6 +4,7 @@ import {
   clearProgress,
   firstUnfinishedId,
   loadProgress,
+  nextUnfinishedId,
   resetProgress,
   saveProgress,
 } from "./storage";
@@ -234,5 +235,47 @@ describe("firstUnfinishedId", () => {
     };
     expect(firstUnfinishedId(idx)).toBe("1");
     expect(firstUnfinishedId(index())).toBeNull();
+  });
+});
+
+describe("nextUnfinishedId", () => {
+  const finished = (id: string): Progress => {
+    const p = played(id, 1);
+    p.questions["2"] = { guesses: [], done: true, solved: false };
+    return p;
+  };
+  const index = (...ids: string[]): QuizIndex => ({
+    latest: ids[0] ?? null,
+    quizzes: ids.map((id) => ({ id, count: 2 })),
+  });
+
+  it("picks the next newer quiz, not the newest", () => {
+    expect(nextUnfinishedId(index("4", "3", "2", "1"), "1")).toBe("2");
+  });
+
+  it("skips finished newer quizzes and ignores older ones", () => {
+    stash(finished("2"));
+    stash(finished("3"));
+    expect(nextUnfinishedId(index("5", "4", "3", "2", "1"), "1")).toBe("4");
+    expect(nextUnfinishedId(index("5", "4", "3", "2", "1"), "3")).toBe("4");
+  });
+
+  it("returns null when every newer quiz is finished, or there is none", () => {
+    stash(finished("2"));
+    expect(nextUnfinishedId(index("2", "1"), "1")).toBeNull();
+    expect(nextUnfinishedId(index("2", "1"), "2")).toBeNull();
+  });
+
+  it("ignores drafts and unlisted quizzes, and unlisted current quizzes", () => {
+    const idx: QuizIndex = {
+      latest: "2",
+      quizzes: [
+        { id: "a1b2c3d4e5", count: 2, unlisted: true },
+        { id: "2", count: 2 },
+        { id: "1", count: 2 },
+      ],
+    };
+    expect(nextUnfinishedId(idx, "1")).toBe("2");
+    expect(nextUnfinishedId(idx, "a1b2c3d4e5")).toBeNull();
   });
 });

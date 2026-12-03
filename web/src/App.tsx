@@ -15,12 +15,13 @@ import {
   emptyQuestion,
   firstUnfinishedId,
   helpSeen,
+  nextUnfinishedId,
   loadProgress,
   markHelpSeen,
   resetProgress,
   saveProgress,
 } from "./storage";
-import type { Progress, PublicQuiz } from "./types";
+import type { Progress, PublicQuiz, QuizIndex } from "./types";
 
 const isHan = (ch: string) => /^\p{Script=Han}$/u.test(ch);
 
@@ -44,6 +45,7 @@ export function App() {
 function QuizPage() {
   const [quiz, setQuiz] = useState<PublicQuiz | null>(null);
   const [progress, setProgress] = useState<Progress | null>(null);
+  const [newerId, setNewerId] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
@@ -71,10 +73,19 @@ function QuizPage() {
       return;
     }
     // On "/", open the first unfinished quiz. If the list can't be loaded, fall back to the newest.
-    const resolveId = id === "latest" ? getQuizIndex().then(firstUnfinishedId, () => null) : Promise.resolve(id);
+    const indexP: Promise<QuizIndex | null> | null = id === "latest" ? getQuizIndex().catch(() => null) : null;
+    const resolveId = indexP ? indexP.then((index) => index && firstUnfinishedId(index)) : Promise.resolve(id);
     resolveId
       .then((resolved) => getQuiz(resolved ?? id))
       .then((q) => {
+        // "Newer quiz" points at the next newer quiz this player hasn't finished. The list is
+        // only needed when a newer quiz exists; if it can't be loaded, fall back to the newest.
+        setNewerId(null);
+        if (q.latest && Number(q.latest) > Number(q.id)) {
+          (indexP ?? getQuizIndex().catch(() => null)).then((index) =>
+            setNewerId(index ? nextUnfinishedId(index, q.id) : q.latest),
+          );
+        }
         // Pin the address to this exact quiz, so a refresh or copied URL keeps
         // playing it even after a newer quiz is published.
         if (location.pathname !== quizPath(q.id)) history.replaceState(null, "", quizPath(q.id));
@@ -234,6 +245,7 @@ function QuizPage() {
       onHelp={() => setShowHelp(true)}
       quiz={quiz}
       progress={progress}
+      newerId={newerId}
       onReset={hasGuesses ? () => setConfirmReset(true) : undefined}
     >
       {finished ? (

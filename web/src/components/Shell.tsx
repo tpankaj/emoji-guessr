@@ -8,13 +8,15 @@ interface Props {
   onHelp?: () => void;
   quiz?: PublicQuiz;
   progress?: Progress;
+  /** Target of the "Newer quiz" link (none when null). */
+  newerId?: string | null;
   /** Shows "Start over" in the quiz bar. */
   onReset?: () => void;
   /** Hides the archive button, on the archive page itself. */
   onArchive?: boolean;
 }
 
-export function Shell({ children, onHelp, quiz, progress, onReset, onArchive }: Props) {
+export function Shell({ children, onHelp, quiz, progress, newerId, onReset, onArchive }: Props) {
   return (
     <div class="app">
       <header class="header">
@@ -42,9 +44,7 @@ export function Shell({ children, onHelp, quiz, progress, onReset, onArchive }: 
         <>
           <div class="quiz-bar">
             <span class="muted">{isUnlistedId(quiz.id) ? "Unlisted quiz" : `Quiz #${quiz.id}`}</span>
-            {quiz.latest && Number(quiz.latest) > Number(quiz.id) && (
-              <a href={quizPath(quiz.latest)}>Newer quiz: #{quiz.latest} →</a>
-            )}
+            {newerId && <a href={quizPath(newerId)}>Newer quiz: #{newerId} →</a>}
             {onReset && (
               <button class="link-btn" onClick={onReset}>
                 Start over
